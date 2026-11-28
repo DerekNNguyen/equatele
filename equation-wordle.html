@@ -66,7 +66,7 @@ main{max-width:1040px;margin:0 auto;padding:8px 12px 28px}
 .banner{text-align:center;max-width:620px}
 .big{font:700 clamp(26px,6vw,38px) Georgia,serif;margin:.1em 0}
 .eq{margin:10px 0}
-.eq .row{--t:34px}
+.eq .row{--t:clamp(20px,calc((100vw - 130px) / 12),34px)}
 .set{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0;text-align:left}
 .chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .chip2{min-width:44px;min-height:44px;font:700 15px system-ui,sans-serif;border:2px solid var(--edge);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
@@ -79,6 +79,11 @@ main{max-width:1040px;margin:0 auto;padding:8px 12px 28px}
 #theme[aria-checked=true] .knob{transform:translateX(24px)}
 #theme:focus-visible{outline:3px solid var(--mid);outline-offset:2px}
 html[data-theme=dark]{color-scheme:dark;--paper:#0E1522;--ink:#E4EBF5;--grid:#17223A;--card:#162033;--c0:#F0706B;--c1:#7AA0F7;--ok:#2F9E6A;--mid:#C28F18;--no:#5E6978;--tile:#1D2940;--tileb:#3A4A68;--hidc:#8FA0BB;--hidb:#25324D;--sealb:#2A3957;--sealbd:#4A5D82;--sealc:#A3B3CE;--sub:#9FB0C9;--key:#26334F;--edge:#3C4C6B;--shadow:#05080F;--btn:#3A66D8;--btnt:#fff;--btns:#05080F}
+.tile.sel{outline:3px solid var(--mid);outline-offset:1px;border-color:var(--ink)}
+.tile[data-sel]{cursor:pointer}
+.backbar .btn{margin:0 0 4px;min-height:44px;padding:8px 14px}
+.res{font:800 clamp(44px,14vw,72px)/1 Georgia,serif;text-align:center;letter-spacing:2px;margin:6px 0 4px}
+.res.ok{color:var(--ok)}.res.no2{color:var(--c0)}.res.mid{color:var(--mid)}
 @media(prefers-reduced-motion:reduce){.tile.flip,.time.warn{animation:none}}
 </style>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('equate-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
@@ -124,8 +129,10 @@ function fmt(r) {
 /* Returns a list of every rule the target breaks (empty list = valid). */
 function validateTarget(s, len = LEN) {
   const E = [], add = m => { if (!E.includes(m)) E.push(m); };
-  if (s.length !== len) add(`Wrong length: ${s.length} box${s.length === 1 ? '' : 'es'} used, exactly ${len} required.`);
-  if ([...s].some(c => !ALLOWED.includes(c))) add('Unsupported characters. Only 0-9 and + - * / ^ = are allowed.');
+  if (s.includes(' ')) { add('Empty boxes: every box must be filled (no gaps).'); return E; }
+  const u = s.length;
+  if (u !== len) add(`Wrong length: ${u} box${u === 1 ? '' : 'es'} used, exactly ${len} required.`);
+  if ([...s].some(c => c !== ' ' && !ALLOWED.includes(c))) add('Unsupported characters. Only 0-9 and + - * / ^ = are allowed.');
   if (!s.includes('=')) add('Missing "=": a target needs at least one equals sign.');
   const vals = []; let evaluable = true;
   s.split('=').forEach((seg, i) => {
@@ -160,8 +167,10 @@ function validateTarget(s, len = LEN) {
 }
 function validateGuess(s, len = LEN) {
   const E = [];
-  if (s.length !== len) E.push(`Wrong length: ${s.length} box${s.length === 1 ? '' : 'es'} filled, exactly ${len} required.`);
-  if ([...s].some(c => !ALLOWED.includes(c))) E.push('Unsupported characters. Only 0-9 and + - * / ^ = are allowed.');
+  const u = s.replace(/ /g, '').length;
+  if (s.includes(' ')) E.push('Empty boxes: every box must be filled before locking in.');
+  if (u !== len) E.push(`Wrong length: ${u} box${u === 1 ? '' : 'es'} filled, exactly ${len} required.`);
+  if ([...s].some(c => c !== ' ' && !ALLOWED.includes(c))) E.push('Unsupported characters. Only 0-9 and + - * / ^ = are allowed.');
   return E;
 }
 /* Standard Wordle feedback with frequency-aware duplicate handling. */
@@ -193,7 +202,7 @@ function hardCheck(g, rows) {
 const P = ['Player 1', 'Player 2'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const newGame = () => ({ cfg: { len: 9, secs: 60, hard: false }, nextAt: null, phase: 'start', setup: 0, buf: '', T: ['', ''], round: 1, hist: [[], []], rows: [6, 6], cur: ['', ''], locked: [false, false], solved: [false, false], seat: 0, deadline: null, iv: null, cover: null, modal: false });
+const newGame = () => ({ cfg: { len: 9, secs: 60, hard: false }, nextAt: null, phase: 'start', setup: 0, buf: '', T: ['', ''], round: 1, hist: [[], []], sel: 0, cur: ['', ''], locked: [false, false], solved: [false, false], seat: 0, deadline: null, iv: null, cover: null, modal: false });
 let G = newGame();
 const app = $('app');
 
@@ -220,27 +229,30 @@ function startHTML() {
 }
 function setupHTML() {
   const p = G.setup, q = 1 - p, s = G.buf; let t = '';
-  for (let c = 0; c < G.cfg.len; c++) t += `<div class="tile ${s[c] ? 'typed' : c === s.length ? 'caret' : ''}">${s[c] || ''}</div>`;
+  for (let c = 0; c < G.cfg.len; c++) { const f = s[c] && s[c] !== ' '; t += `<div class="tile ${f ? 'typed' : ''}${c === G.sel ? ' sel' : ''}" data-sel="${c}">${f ? s[c] : ''}</div>`; }
   return `<div class="card pane p${p}"><h2>${P[p]}, write the equation for ${P[q]}</h2>
   <p class="sub">${OL ? '' : P[q] + ', look away. '}Exactly ${G.cfg.len} boxes, at least one =, every side equal. No negatives, parentheses, 0^x, 1^x, x^0 or chained ^.</p>${OL ? `<p class="sub">Room rules: ${cfgText(G.cfg)}.</p>` : ''}
   <div class="row">${t}</div>${waitingSetup() ? `<p class="sub"><b>Equation locked.</b> Waiting for ${P[q]} to lock theirs…</p>` : '<button class="btn" data-act="lock">Lock in equation</button>'}</div>${kbHTML(null)}`;
 }
 function boardHTML(p) {
-  const B = G.hist[p], n = G.rows[p], cur = B.length, playing = G.phase === 'play'; let rows = '';
+  const B = G.hist[p], n = B.length + (G.phase === 'play' ? 1 : 0), cur = B.length, playing = G.phase === 'play'; let rows = '';
   for (let r = 0; r < n; r++) {
     let tiles = '';
     for (let c = 0; c < G.cfg.len; c++) {
-      let cls = '', ch = '';
+      let cls = '', ch = '', sel = '';
       if (r < B.length) {
         const g = B[r].g[c];
-        if (g === undefined) cls = 'void'; else { cls = B[r].fb[c] + (B[r].fresh ? ' flip' : ''); ch = g; }
+        if (g === undefined || g === ' ') cls = 'void'; else { cls = B[r].fb[c] + (B[r].fresh ? ' flip' : ''); ch = g; }
       } else if (r === cur && playing) {
         const s = G.cur[p];
         if (G.locked[p]) { cls = 'sealed'; ch = '•'; }
-        else if (s[c] !== undefined) { if (G.seat === p) { cls = 'typed'; ch = s[c]; } else { cls = 'typed hid'; ch = '•'; } }
-        else if (G.seat === p && c === s.length) cls = 'caret';
+        else {
+          const f = s[c] && s[c] !== ' ';
+          if (G.seat === p) { cls = (f ? 'typed' : '') + (c === G.sel ? ' sel' : ''); ch = f ? s[c] : ''; sel = ` data-sel="${c}"`; }
+          else if (f) { cls = 'typed hid'; ch = '•'; }
+        }
       }
-      tiles += `<div class="tile ${cls}" style="--i:${c}">${esc(ch)}</div>`;
+      tiles += `<div class="tile ${cls}"${sel} style="--i:${c}">${esc(ch)}</div>`;
     }
     rows += `<div class="row${r === cur ? ' now' : ''}">${tiles}</div>`;
   }
@@ -277,9 +289,9 @@ function coverHTML() {
 function render() {
   const ph = G.phase;
   const note = !OL ? '' : (!OL.connected && OL.token) ? 'Reconnecting…' : (OL.snap && OL.snap.phase !== 'lobby' && !OL.snap.opp) ? 'Your opponent disconnected. Waiting for them to rejoin…' : '';
-  app.innerHTML = (note ? `<div class="card banner">${note}</div>` : '') +
+  app.innerHTML = (note ? `<div class="card banner">${note}</div>` : '') + (ph !== 'start' ? '<div class="backbar"><button class="btn alt" data-act="back">← Back</button></div>' : '') +
     (ph === 'start' ? startHTML() : ph === 'menu' ? menuHTML() : ph === 'settings' ? settingsHTML() : ph === 'lobby' ? lobbyHTML() : ph === 'setup' ? setupHTML() : gameHTML()) + (G.cover ? coverHTML() : '');
-  document.querySelectorAll('.rows').forEach(el => { const r = el.querySelector('.now'); if (r) el.scrollTop = Math.max(0, r.offsetTop - el.clientHeight / 2); });
+  document.querySelectorAll('.rows').forEach(el => { const r = el.querySelector('.now') || el.lastElementChild; if (r) el.scrollTop = Math.max(0, r.offsetTop + r.offsetHeight - el.clientHeight + 4); });
 }
 
 /* =========================================================
@@ -306,12 +318,12 @@ function helpModal() {
   <li>Exponents: <b>x^1</b> is allowed. <b>0^x</b>, <b>1^x</b>, <b>x^0</b> and chained exponents (<b>2^3^2</b>) are not.</li></ul>
   <p>If your equation breaks a rule, a popup lists every problem.</p>
   <h3>Guessing</h3><ul><li>A guess fills every box using 0-9 and + - * / ^ =. It does <b>not</b> have to be valid math or contain an =.</li>
-  <li>Type on your keyboard or tap the on-screen keys. Tap Lock in guess (or press Enter on a keyboard) to submit; Backspace deletes.</li>
+  <li>Type on your keyboard or tap the on-screen keys. Tap Lock in guess (or press Enter on a keyboard) to submit. Tap any box (or use the arrow keys) to select it, and typing replaces that box. Backspace clears the selected box, or steps back and clears the previous one if it's already empty.</li>
   <li>Both players guess every round at the same time on the same device. Use the seat buttons to hand over; your typing is hidden while the other player is in the seat.</li></ul>
   <h3>Colors</h3><ul><li>${chip('ok')}Green: right symbol, right spot.</li><li>${chip('mid')}Yellow: the symbol is in the equation, but elsewhere.</li><li>${chip('no')}Gray: the symbol is not in the equation (or you used more copies than it has).</li></ul>
   <h3>Timer and rounds</h3><ul><li>Each round lasts 1 minute by default; an online host can set 30 to 120 seconds. When time runs out, whatever is typed is locked in; blank boxes are left empty and still use up a turn.</li>
   <li>After both guesses are locked, both results are revealed together. The next round starts automatically after a 5-second countdown.</li>
-  <li>There is no guess limit: rows keep appearing as you need them.</li></ul>
+  <li>There is no guess limit: the board starts with one row and adds a new row each round.</li></ul>
   <h3>Hard mode (optional, set by the room host)</h3><ul><li>A green symbol must stay in its spot, and every revealed green or yellow symbol must be used again in later guesses.</li>
   <li>Guesses that break this are rejected with a popup. If the timer runs out, whatever is typed is submitted as-is.</li></ul>
   <h3>Winning</h3><ul><li>If only one player cracks the opponent's equation in a round, that player wins.</li>
@@ -323,7 +335,7 @@ function helpModal() {
    ========================================================= */
 function setCover(title, text, btn, fn) { G.cover = { title, text, btn, fn }; }
 function startRound() {
-  G.phase = 'play'; G.cur = ['', '']; G.locked = [false, false]; G.solved = [false, false]; G.seat = 0; G.deadline = null;
+  G.phase = 'play'; G.sel = 0; G.cur = ['', '']; G.locked = [false, false]; G.solved = [false, false]; G.seat = 0; G.deadline = null;
   setCover(`Round ${G.round}`, 'Player 1 takes the seat first. Switch seats any time; guesses stay hidden until both are locked. The 1:00 clock starts when you tap.', 'Start the clock',
     () => { G.deadline = Date.now() + G.cfg.secs * 1000; clearInterval(G.iv); G.iv = setInterval(tick, 200); });
 }
@@ -339,7 +351,6 @@ function reveal() {
     const g = G.cur[p], t = G.T[1 - p]; // each player guesses the opponent's equation
     G.hist[p].push({ g, fb: feedback(g, t, G.cfg.len), fresh: true });
     G.solved[p] = g === t;
-    while (G.hist[p].length >= G.rows[p] - 2) G.rows[p]++; // always keep rows ahead; never alter old ones
   }
   G.nextAt = Date.now() + (G.solved[0] || G.solved[1] ? 2500 : 5000); G.iv = setInterval(tick, 200);
   render();
@@ -361,7 +372,7 @@ function submit() {
   if (G.phase === 'setup') {
     const errs = validateTarget(G.buf, G.cfg.len);
     if (errs.length) return errModal('Equation not accepted', errs);
-    G.T[G.setup] = G.buf; G.buf = '';
+    G.T[G.setup] = G.buf; G.buf = ''; G.sel = 0;
     if (G.setup === 0) { G.setup = 1; setCover('Equation locked', "Hand the device to Player 2 to write Player 1's equation. Player 1, look away.", "I'm Player 2", null); }
     else startRound();
     return render();
@@ -372,7 +383,7 @@ function submit() {
   G.locked[G.seat] = true;
   if (G.locked[0] && G.locked[1]) return reveal();
   const q = 1 - G.seat;
-  setCover('Guess locked', `Pass the device to ${P[q]}. ${P[G.seat]}, look away. The clock keeps running.`, `I'm ${P[q]}`, () => { G.seat = q; });
+  setCover('Guess locked', `Pass the device to ${P[q]}. ${P[G.seat]}, look away. The clock keeps running.`, `I'm ${P[q]}`, () => { G.seat = q; G.sel = firstEmpty(G.cur[q]); });
   render();
 }
 function press(k) {
@@ -381,8 +392,13 @@ function press(k) {
   if (!setup && !(G.phase === 'play' && !G.locked[G.seat])) return;
   if (waitingSetup()) return;
   let s = setup ? G.buf : G.cur[G.seat];
-  if (k === 'Backspace') s = s.slice(0, -1);
-  else if (s.length < G.cfg.len) s += k;
+  const N = G.cfg.len, put = (i, ch) => { s = (s.padEnd(i, ' ').slice(0, i) + ch + s.slice(i + 1)).replace(/ +$/, ''); };
+  if (k === 'Backspace') { // clears the selected box; on an already-empty box it steps back and clears the previous one
+    if (s[G.sel] && s[G.sel] !== ' ') put(G.sel, ' ');
+    else { G.sel = Math.max(0, G.sel - 1); put(G.sel, ' '); }
+  } else if (k === 'ArrowLeft') G.sel = Math.max(0, G.sel - 1);
+  else if (k === 'ArrowRight') G.sel = Math.min(N - 1, G.sel + 1);
+  else { put(G.sel, k); G.sel = Math.min(N - 1, G.sel + 1); } // typing replaces the box, then moves on
   if (setup) G.buf = s; else { G.cur[G.seat] = s; if (OL) wsSend({ t: 'draft', g: s }); }
   paintInput(s);
 }
@@ -393,11 +409,15 @@ document.addEventListener('pointerdown', e => {
   e.preventDefault(); b._pd = Date.now(); press(b.dataset.k);
 });
 document.addEventListener('click', e => {
+  const tl = e.target.closest('[data-sel]'); // tap/click a box to select it
+  if (tl && !G.modal && !e.target.closest('[data-act]')) { if (inputContext()) { G.sel = +tl.dataset.sel; paintInput(G.phase === 'setup' ? G.buf : G.cur[G.seat]); } return; }
   const b = e.target.closest('[data-k],[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'close') return closeModal();
-  if (G.modal) return;
+  if (a === 'yes') { const f = YES; YES = null; closeModal(); return f && f(); }
+  if (G.modal) { if (!b.closest('#modal')) return; closeModal(); } // actions inside a popup close it first
   if (b.dataset.k) return (b._pd && Date.now() - b._pd < 800) ? undefined : press(b.dataset.k); // pointerdown already handled it
+  if (a === 'back') return goBack();
   if (a === 'help') return helpModal();
   if (a === 'lock') return submit();
   if (a === 'cover') { const c = G.cover; G.cover = null; if (c && c.fn) c.fn(); return render(); }
@@ -421,7 +441,7 @@ document.addEventListener('click', e => {
   if (a === 'again') { if (OL) return wsSend({ t: 'next' }); clearInterval(G.iv); G = newGame(); return render(); }
   if (a === 'seat' && G.phase === 'play' && !G.cover) {
     const p = +b.dataset.p; if (p === G.seat) return;
-    setCover(`Pass to ${P[p]}`, `${P[G.seat]}, look away. The clock keeps running.`, `I'm ${P[p]}`, () => { G.seat = p; });
+    setCover(`Pass to ${P[p]}`, `${P[G.seat]}, look away. The clock keeps running.`, `I'm ${P[p]}`, () => { G.seat = p; G.sel = firstEmpty(G.cur[p]); });
     render();
   }
 });
@@ -433,6 +453,7 @@ document.addEventListener('keydown', e => {
   if (!inputContext()) return;
   if (k === 'Enter') { e.preventDefault(); submit(); }
   else if (k === 'Backspace') { e.preventDefault(); press('Backspace'); }
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); press(k); }
   else if (k.length === 1 && ALLOWED.includes(k)) { e.preventDefault(); press(k); }
   else if (k.length === 1 && /\S/.test(k)) {
     e.preventDefault();
@@ -484,6 +505,7 @@ function onMsg(m) {
   else if (m.t === 'err') {
     if (!OL.code) { const w = OL.ws; OL = null; w.close(); G = newGame(); G.phase = 'menu'; render(); }
     errModal(m.title, m.list);
+  } else if (m.t === 'closed') { leaveOnline(); showModal('Opponent left', '<p>Your opponent left the game, so it has ended.</p>', 'OK');
   } else if (m.t === 'gone') { leaveOnline(); showModal('Game ended', '<p>That game no longer exists.</p>', 'OK'); }
 }
 function applySnap(s) {
@@ -492,20 +514,45 @@ function applySnap(s) {
   G.phase = s.phase; G.round = s.round; G.seat = G.setup = s.you; G.locked = s.locked; G.solved = s.solved;
   G.tset = s.tset; G.cfg = s.cfg; G.nextAt = s.nextMs == null ? null : Date.now() + s.nextMs; G.cover = null; G.T = s.T || ['', ''];
   G.hist = s.hist.map((h, p) => h.map((r, i) => ({ g: r.g, fb: r.fb, fresh: pr === 'play' && i >= prev[p].length })));
-  G.rows = G.hist.map(h => { let n = 6; while (h.length >= n - 2) n++; return n; });
-  if (s.phase === 'setup' && pr !== 'setup') G.buf = '';
-  if (s.phase === 'play' && (pr !== 'play' || prd !== s.round)) { G.cur = ['', '']; G.cur[s.you] = s.draft || ''; }
+  if (s.phase === 'setup' && pr !== 'setup') { G.buf = ''; G.sel = 0; }
+  if (s.phase === 'play' && (pr !== 'play' || prd !== s.round)) { G.cur = ['', '']; G.cur[s.you] = s.draft || ''; G.sel = firstEmpty(G.cur[s.you]); }
   G.deadline = s.remMs == null ? null : Date.now() + s.remMs;
   clearInterval(G.iv); if (s.phase === 'play' || s.phase === 'reveal') G.iv = setInterval(tick, 200);
   render();
   G.hist.forEach(h => h.forEach(r => r.fresh = false));
   if (s.phase === 'reveal' && !s.acked[s.you]) wsSend({ t: 'ack', round: s.round }); // tells the server these results are on screen
+  if (s.phase !== 'end') { G.resShown = false; const m = $('modal'); if (pr === 'end' && m && m.dataset.res) closeModal(); }
+  else if (pr !== 'end') showResult();
 }
 function leaveOnline() {
   try { sessionStorage.removeItem('equate'); } catch (e) {}
+  wsSend({ t: 'leave' }); // explicit leave: the server tells the opponent and closes the room
   clearInterval(G.iv);
   if (OL && OL.ws) { const w = OL.ws; OL = null; w.close(); } else OL = null;
   G = newGame(); render();
+}
+let YES = null;
+const firstEmpty = s => { for (let i = 0; i < G.cfg.len; i++) if (!s[i] || s[i] === ' ') return i; return G.cfg.len - 1; };
+function confirmModal(title, body, yes, fn) {
+  showModal(title, body, 'Stay'); YES = fn;
+  $('modal').querySelector('[data-act=close]').insertAdjacentHTML('beforebegin', `<button class="btn alt" data-act="yes">${yes}</button>`);
+}
+function goBack() {
+  const ph = G.phase;
+  if (ph === 'menu') { G = newGame(); return render(); }
+  if (ph === 'settings') { G.phase = 'menu'; return render(); }
+  if (ph === 'lobby' || ph === 'end') return leaveOnline();
+  confirmModal('Leave this game?', OL ? '<p>Your opponent will be told you left, and the game will end for both of you.</p>' : '<p>The current game and both equations will be lost.</p>', 'Leave game', leaveOnline);
+}
+function showResult() { // shown once per finished game, from the same snapshot for both players
+  if (G.resShown) return; G.resShown = true;
+  const tie = G.solved[0] && G.solved[1], w = G.solved[0] ? 0 : 1, me = OL ? OL.you : null;
+  const word = tie ? 'TIE' : OL ? (w === me ? 'WIN' : 'LOSS') : P[w].toUpperCase() + ' WINS';
+  const cls = tie ? 'mid' : OL && w !== me ? 'no2' : 'ok';
+  const msg = tie ? `Both players cracked the equation in round ${G.round}.` : OL ? (w === me ? `You cracked ${P[1 - me]}'s equation in round ${G.round}.` : `${P[w]} cracked your equation in round ${G.round}.`) : `${P[w]} cracked ${P[1 - w]}'s equation in round ${G.round}.`;
+  showModal('Game over', `<div class="res ${cls}">${word}</div><p class="sub" style="text-align:center">${msg}</p>${eqHTML(0)}${eqHTML(1)}`, 'View boards');
+  const m = $('modal'); m.dataset.res = 1;
+  m.querySelector('[data-act=close]').insertAdjacentHTML('beforebegin', `<button class="btn" data-act="again">${OL ? 'Rematch' : 'Play again'}</button><button class="btn alt" data-act="leave">Leave</button>`);
 }
 const SET = { secs: 60, len: 9, hard: false }; // host's choices; the server stores and enforces them
 const cfgText = c => `${c.secs}s timer, ${c.len} boxes, hard mode ${c.hard ? 'on' : 'off'}`;
@@ -527,11 +574,12 @@ function cdTick() { // online: the server decides when the round changes; local:
     clearInterval(G.iv);
     if (G.solved[0] || G.solved[1]) G.phase = 'end'; else { G.round++; startRound(); }
     render();
+    if (G.phase === 'end') showResult();
   }
 }
 function paintInput(s) { // update only the row being typed in; no full re-render per keystroke
   const row = G.phase === 'setup' ? document.querySelector('.pane .row') : document.querySelector('.board.p' + G.seat + ' .row.now');
-  if (row) [...row.children].forEach((t, c) => { t.className = 'tile' + (s[c] ? ' typed' : c === s.length ? ' caret' : ''); t.textContent = s[c] || ''; });
+  if (row) [...row.children].forEach((t, c) => { const f = s[c] && s[c] !== ' '; t.className = 'tile' + (f ? ' typed' : '') + (c === G.sel ? ' sel' : ''); t.textContent = f ? s[c] : ''; });
 }
 const themeBtn = $('theme');
 function setTheme(t, save) {
