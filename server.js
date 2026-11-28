@@ -101,7 +101,7 @@ function handle(ws, m) {
       return r.players.every(p => p.T) ? startRound(r) : broadcast(r);
     }
     case 'draft': // stored privately; used if the timer runs out. Never forwarded.
-      if (r.phase === 'play' && !me.locked) me.draft = String(m.g).slice(0, r.cfg.len).replace(/[^0-9+\-*\/^=]/g, '');
+      if (r.phase === 'play' && !me.locked) me.draft = String(m.g).slice(0, r.cfg.len).replace(/[^0-9+\-*\/^= ]/g, '');
       return;
     case 'lock': {
       if (r.phase !== 'play' || me.locked) return;
@@ -111,6 +111,10 @@ function handle(ws, m) {
       me.draft = String(m.g); me.locked = true;
       return r.players.every(p => p.locked) ? reveal(r) : broadcast(r);
     }
+    case 'leave': // explicit leave: tell the opponent and close the room so nobody waits forever
+      clearTimeout(r.timer); rooms.delete(r.code);
+      r.players.forEach((p, i) => { if (p.ws) { p.ws.room = null; if (i !== ws.pi && p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'closed' })); } });
+      ws.room = null; return;
     case 'ack': // client confirms the revealed results are displayed
       if (r.phase === 'reveal' && Number(m.round) === r.round && !r.nextAt && !r.acked[ws.pi]) { r.acked[ws.pi] = true; if (r.acked.every(Boolean)) schedule(r); }
       return;
