@@ -3,59 +3,92 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#EEF2EC">
 <title>Equate: 2-player equation Wordle</title>
+<script>
+/* Pick the saved theme (or the device's) before the page paints, so there is no light flash in dark mode. */
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('equate-theme'); } catch (e) {}
+  if (t !== 'dark' && t !== 'light') t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
 <style>
-:root{--paper:#EEF2EC;--ink:#15233A;--grid:#D7E0D8;--c0:#C8433F;--c1:#2A5BD7;--ok:#2E9E6A;--mid:#DDA21E;--no:#78828F;--card:#FBFCF8;--t:clamp(30px,9.2vw,46px)}
+:root{--paper:#EEF2EC;--ink:#15233A;--edge:#15233A;--grid:#D7E0D8;--c0:#C8433F;--c1:#2A5BD7;--ok:#2E9E6A;--mid:#DDA21E;--no:#78828F;--card:#FBFCF8;
+--tile:#fff;--tile-bd:#B9C4BC;--hid-bg:#EDF0EE;--hid-fg:#8A97A8;--seal-bg:#DDE3EA;--seal-bd:#9AA6B5;--seal-fg:#6B7A8E;--sub:#4A5A72;
+--btn-bg:#15233A;--btn-fg:#fff;--btn-sh:#7C8CA5;--alt-bg:#fff;--key-bg:#fff;--on-pc:#fff;--scrim:rgba(21,35,58,.55);--help:#9AA3AD;--sw-bg:#C5D0DD;
+--n:9;--avail:calc(100vw - 72px);--tb:clamp(16px,calc((var(--avail) - (var(--n) - 1)*5px)/var(--n)),46px);--t:var(--tb);color-scheme:light}
+:root[data-theme=dark]{--paper:#0F1626;--ink:#E6ECF5;--edge:#586C90;--grid:#16213A;--c0:#F2726C;--c1:#7AA2FF;--card:#18233A;
+--tile:#1F2C45;--tile-bd:#41516F;--hid-bg:#223049;--hid-fg:#8EA0BC;--seal-bg:#2B3A57;--seal-bd:#51648A;--seal-fg:#9FB0CB;--sub:#A4B3CA;
+--btn-bg:#E6ECF5;--btn-fg:#0F1626;--btn-sh:#04070D;--alt-bg:#223049;--key-bg:#26344F;--on-pc:#0F1626;--scrim:rgba(3,6,14,.72);--help:#51648A;--sw-bg:#2B3A57;color-scheme:dark}
+@media(min-width:900px){:root{--avail:calc((min(100vw,1040px) - 24px - 12px)/2 - 52px)}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px}
 h1,h2,h3{font-family:Georgia,"Iowan Old Style",serif;margin:.2em 0}
 h1{font-size:clamp(28px,6vw,40px);text-align:center;letter-spacing:.5px}
 h2{font-size:clamp(18px,3.6vw,24px)}
-.sub{color:#4A5A72;margin:.2em 0 .8em}
-header{padding:12px 56px 4px}
+.sub{color:var(--sub);margin:.2em 0 .8em}
+header{padding:12px 76px 4px}
 main{max-width:1040px;margin:0 auto;padding:8px 12px 28px}
-#help{position:fixed;top:12px;left:12px;width:38px;height:38px;border-radius:50%;background:#9AA3AD;border:0;cursor:pointer;font:800 25px/1 Georgia,serif;color:transparent;-webkit-text-stroke:1.6px #fff;z-index:20}
-#help:focus-visible,.btn:focus-visible,.key:focus-visible,.seat:focus-visible{outline:3px solid var(--mid);outline-offset:2px}
-.card{background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:4px 4px 0 var(--ink);padding:14px 16px;margin:12px auto}
+#help{position:fixed;top:12px;left:12px;width:38px;height:38px;border-radius:50%;background:var(--help);border:0;cursor:pointer;font:800 25px/1 Georgia,serif;color:transparent;-webkit-text-stroke:1.6px #fff;z-index:20}
+#theme{position:fixed;top:12px;right:12px;z-index:20;width:62px;height:34px;border-radius:17px;border:2px solid var(--edge);background:var(--sw-bg);padding:0;cursor:pointer}
+#theme svg{position:absolute;top:6px;width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.6}
+#theme .s{left:7px}#theme .m{right:7px}
+#theme .knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--btn-bg);transition:transform .22s ease;display:grid;place-items:center}
+#theme .knob svg{position:static;stroke:var(--btn-fg);opacity:1;width:15px;height:15px}
+#theme .knob .m{display:none}
+:root[data-theme=dark] #theme .knob{transform:translateX(28px)}
+:root[data-theme=dark] #theme .knob .s{display:none}
+:root[data-theme=dark] #theme .knob .m{display:block}
+#help:focus-visible,#theme:focus-visible,.btn:focus-visible,.key:focus-visible,.seat:focus-visible{outline:3px solid var(--mid);outline-offset:2px}
+.btn,.key,.seat,#theme,#help{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.card{background:var(--card);border:2px solid var(--edge);border-radius:10px;box-shadow:4px 4px 0 var(--edge);padding:14px 16px;margin:12px auto}
 .pane{max-width:560px;text-align:center;border-top:8px solid var(--pc)}
 .p0{--pc:var(--c0)}.p1{--pc:var(--c1)}
-.btn{font:700 16px system-ui,sans-serif;background:var(--ink);color:#fff;border:2px solid var(--ink);border-radius:8px;padding:10px 20px;cursor:pointer;box-shadow:3px 3px 0 #7C8CA5;margin:8px 4px 2px}
-.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #7C8CA5}
-.btn.alt{background:#fff;color:var(--ink)}
+.btn{font:700 16px system-ui,sans-serif;background:var(--btn-bg);color:var(--btn-fg);border:2px solid var(--btn-bg);border-radius:8px;padding:10px 20px;cursor:pointer;box-shadow:3px 3px 0 var(--btn-sh);margin:8px 4px 2px}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--btn-sh)}
+.btn.alt{background:var(--alt-bg);color:var(--ink);border-color:var(--edge)}
+.btn.lock{min-width:min(100%,260px);padding:12px 24px}
+.btn:disabled{opacity:.6;cursor:default}
 .row{display:flex;gap:5px;margin:0 0 5px;justify-content:center}
-.tile{width:var(--t);height:var(--t);display:grid;place-items:center;font:700 calc(var(--t)*.5)/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#fff;border:2px solid #B9C4BC;border-radius:4px;user-select:none}
+.tile{width:var(--t);height:var(--t);display:grid;place-items:center;font:700 calc(var(--t)*.5)/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--tile);border:2px solid var(--tile-bd);border-radius:4px;user-select:none;-webkit-user-select:none}
 .tile.typed{border-color:var(--ink)}
-.tile.hid{color:#8A97A8;background:#EDF0EE}
-.tile.sealed{background:#DDE3EA;border-color:#9AA6B5;color:#6B7A8E}
+.tile.hid{color:var(--hid-fg);background:var(--hid-bg)}
+.tile.sealed{background:var(--seal-bg);border-color:var(--seal-bd);color:var(--seal-fg)}
 .tile.caret{border:2px dashed var(--ink)}
 .tile.void{border-style:dashed;background:transparent}
 .tile.ok{--c:var(--ok)}.tile.mid{--c:var(--mid)}.tile.no{--c:var(--no)}
 .tile.ok,.tile.mid,.tile.no{background:var(--c);border-color:var(--c);color:#fff}
 .tile.flip{animation:flip .55s both;animation-delay:calc(var(--i)*.13s)}
-@keyframes flip{0%{transform:rotateX(0);background:#fff;color:var(--ink);border-color:#B9C4BC}49%{transform:rotateX(90deg);background:#fff;color:var(--ink);border-color:#B9C4BC}50%{transform:rotateX(90deg);background:var(--c);color:#fff;border-color:var(--c)}100%{transform:rotateX(0);background:var(--c);color:#fff;border-color:var(--c)}}
+@keyframes flip{0%{transform:rotateX(0);background:var(--tile);color:var(--ink);border-color:var(--tile-bd)}49%{transform:rotateX(90deg);background:var(--tile);color:var(--ink);border-color:var(--tile-bd)}50%{transform:rotateX(90deg);background:var(--c);color:#fff;border-color:var(--c)}100%{transform:rotateX(0);background:var(--c);color:#fff;border-color:var(--c)}}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;max-width:560px}
 .time{font:800 36px ui-monospace,Menlo,Consolas,monospace}
 .time.warn{color:var(--c0);animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.45}}
+.cd{margin:.5em 0 0;font-size:18px}
+.cd b{font:800 24px ui-monospace,Menlo,Consolas,monospace}
+.cdbar{height:6px;max-width:260px;margin:8px auto 4px;background:var(--seal-bg);border-radius:3px;overflow:hidden}
+.cdbar i{display:block;height:100%;background:var(--ink);transform-origin:left center;animation:cdrun linear forwards}
+@keyframes cdrun{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .boards{display:grid;gap:12px;grid-template-columns:1fr}
 @media(min-width:900px){.boards{grid-template-columns:1fr 1fr}}
 .board{margin:0;border-top:8px solid var(--pc)}
 .board h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.board h2 small{font:600 13px system-ui,sans-serif;color:#4A5A72}
-.rows{position:relative;max-height:calc(5.5*(var(--t) + 5px));overflow-y:auto;padding:2px 0}
+.board h2 small{font:600 13px system-ui,sans-serif;color:var(--sub)}
+.rows{position:relative;max-height:calc(5.5*(var(--t) + 5px));overflow-y:auto;overflow-x:auto;padding:2px 0}
 .seatbar{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
-.seat{font:700 15px system-ui,sans-serif;padding:8px 14px;border-radius:20px;border:2px solid var(--pc);background:#fff;color:var(--ink);cursor:pointer}
-.seat.on{background:var(--pc);color:#fff}
+.seat{font:700 15px system-ui,sans-serif;padding:8px 14px;border-radius:20px;border:2px solid var(--pc);background:var(--alt-bg);color:var(--ink);cursor:pointer}
+.seat.on{background:var(--pc);color:var(--on-pc)}
 .kb{max-width:560px;margin:8px auto 0;display:grid;gap:6px}
 .kb>div{display:flex;gap:5px;justify-content:center}
-.key{flex:1;min-width:0;min-height:48px;font:700 18px ui-monospace,Menlo,Consolas,monospace;border:2px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);cursor:pointer;padding:0}
-.key.wide{flex:2;font:700 15px system-ui,sans-serif}
-.key.go{background:var(--ink);color:#fff}
+.key{flex:1;min-width:0;min-height:48px;font:700 18px ui-monospace,Menlo,Consolas,monospace;border:2px solid var(--edge);border-radius:6px;background:var(--key-bg);color:var(--ink);cursor:pointer;padding:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.key.wide{flex:1;font:700 15px system-ui,sans-serif}
 .key.ok,.key.mid,.key.no{color:#fff;border-color:transparent}
 .key.ok{background:var(--ok)}.key.mid{background:var(--mid)}.key.no{background:var(--no)}
 .cover,.mback{position:fixed;inset:0;display:grid;place-items:center;padding:16px;z-index:30}
 .cover{background:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px}
-.mback{background:rgba(21,35,58,.55);z-index:40}
+.mback{background:var(--scrim);z-index:40}
 .mbox{max-width:540px;max-height:88vh;overflow:auto;width:100%;margin:0}
 .cover .card{max-width:440px;text-align:center}
 .mbox ul,.mbox ol{padding-left:20px;margin:.3em 0}
@@ -66,21 +99,62 @@ main{max-width:1040px;margin:0 auto;padding:8px 12px 28px}
 .banner{text-align:center;max-width:620px}
 .big{font:700 clamp(26px,6vw,38px) Georgia,serif;margin:.1em 0}
 .eq{margin:10px 0}
-.eq .row{--t:34px}
-@media(prefers-reduced-motion:reduce){.tile.flip,.time.warn{animation:none}}
+.eq .row{--t:min(34px,var(--tb))}
+.form{display:grid;gap:14px;text-align:left;max-width:380px;margin:14px auto 6px}
+.form label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:600}
+.form .chk{justify-content:flex-start;font-weight:500}
+.form input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--btn-bg)}
+.form select,.codein{font:600 16px system-ui,sans-serif;color:var(--ink);background:var(--alt-bg);border:2px solid var(--edge);border-radius:8px;padding:8px 10px}
+.codein{font:700 22px ui-monospace,Menlo,monospace;width:6em;text-align:center;text-transform:uppercase}
+.recap{font-size:14px}
+@media(prefers-reduced-motion:reduce){.tile.flip,.time.warn{animation:none}#theme .knob{transition:none}}
 </style>
 </head>
 <body>
 <button id="help" aria-label="How to play" data-act="help">?</button>
+<button id="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="Switch between light and dark mode">
+  <svg class="s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  <svg class="m" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  <span class="knob">
+    <svg class="s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <svg class="m" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  </span>
+</button>
 <header><h1>Equate</h1></header>
 <main id="app"></main>
 <script>
 'use strict';
 /* =========================================================
-   ENGINE: pure game logic, no DOM. Reusable for online play.
+   ENGINE: pure game logic, no DOM. The server runs this same code.
+   Everything that depends on room settings takes the settings object S:
+   { len: boxes per equation, secs: round timer, multiEq: several "=" allowed, allowPow: "^" allowed }
    ========================================================= */
 //#ENGINE-START
-const ALLOWED = '0123456789+-*/^=', LEN = 9, ROUND_SECONDS = 60;
+const ALLOWED_ALL = '0123456789+-*/^=';
+const DEFAULTS = { len: 9, secs: 60, multiEq: true, allowPow: true };
+const LIMITS = { lenMin: 5, lenMax: 12, secsMin: 15, secsMax: 300 };
+const COUNTDOWN_SECONDS = 5, MAX_DIGITS = 10000;
+const allowedFor = S => S.allowPow ? ALLOWED_ALL : ALLOWED_ALL.replace('^', '');
+const symbolsFor = S => S.allowPow ? '+ - * / ^ =' : '+ - * / =';
+
+/* Checks room settings (used by the server on every create request). Returns {ok, errs, s}. */
+function normSettings(raw) {
+  const errs = [], s = { ...DEFAULTS };
+  if (raw !== undefined && raw !== null) {
+    if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errs: ['Settings are malformed.'], s };
+    if (raw.len !== undefined) {
+      if (Number.isInteger(raw.len) && raw.len >= LIMITS.lenMin && raw.len <= LIMITS.lenMax) s.len = raw.len;
+      else errs.push(`Equation length must be a whole number from ${LIMITS.lenMin} to ${LIMITS.lenMax}.`);
+    }
+    if (raw.secs !== undefined) {
+      if (Number.isInteger(raw.secs) && raw.secs >= LIMITS.secsMin && raw.secs <= LIMITS.secsMax) s.secs = raw.secs;
+      else errs.push(`Round timer must be a whole number of seconds from ${LIMITS.secsMin} to ${LIMITS.secsMax}.`);
+    }
+    for (const k of ['multiEq', 'allowPow'])
+      if (raw[k] !== undefined) { if (typeof raw[k] === 'boolean') s[k] = raw[k]; else errs.push(`Setting "${k}" must be on or off.`); }
+  }
+  return { ok: errs.length === 0, errs, s };
+}
 
 /* Exact rational arithmetic with BigInt: {n, d}, d > 0, always reduced. */
 const gcd = (a, b) => { if (a < 0n) a = -a; while (b) [a, b] = [b, a % b]; return a; };
@@ -108,11 +182,12 @@ function fmt(r) {
   return s.length > 18 ? s.slice(0, 8) + '… (' + s.length + ' digits)' : s;
 }
 /* Returns a list of every rule the target breaks (empty list = valid). */
-function validateTarget(s) {
-  const E = [], add = m => { if (!E.includes(m)) E.push(m); };
-  if (s.length !== LEN) add(`Wrong length: ${s.length} box${s.length === 1 ? '' : 'es'} used, exactly 9 required.`);
-  if ([...s].some(c => !ALLOWED.includes(c))) add('Unsupported characters. Only 0-9 and + - * / ^ = are allowed.');
+function validateTarget(s, S = DEFAULTS) {
+  const E = [], add = m => { if (!E.includes(m)) E.push(m); }, LEN = S.len, ok0 = allowedFor(S);
+  if (s.length !== LEN) add(`Wrong length: ${s.length} box${s.length === 1 ? '' : 'es'} used, exactly ${LEN} required.`);
+  if ([...s].some(c => !ok0.includes(c))) add(`Unsupported characters. Only 0-9 and ${symbolsFor(S)} are allowed${S.allowPow ? '' : ' (exponents are turned off in this game)'}.`);
   if (!s.includes('=')) add('Missing "=": a target needs at least one equals sign.');
+  else if (!S.multiEq && s.split('=').length > 2) add('This game allows only one "=" in the equation.');
   const vals = []; let evaluable = true;
   s.split('=').forEach((seg, i) => {
     const tag = `Side ${i + 1} ("${seg}")`;
@@ -131,6 +206,8 @@ function validateTarget(s) {
       if (b === 0n) add(`${tag} uses 0^x, which is not allowed.`);
       if (b === 1n) add(`${tag} uses 1^x, which is not allowed.`);
       if (x === 0n) add(`${tag} uses x^0, which is not allowed.`);
+      // Safety guard: refuse powers so huge they would freeze the server while being computed.
+      if (b > 1n && x > 0n && Number(x) * Math.log10(Number(b)) > MAX_DIGITS) { add(`${tag} has a power that is too large (more than ${MAX_DIGITS} digits).`); ok = false; }
     });
     if (!ok) { evaluable = false; return; }
     try {
@@ -143,17 +220,17 @@ function validateTarget(s) {
     add('Sides are not equal: ' + vals.map(x => `${x.seg} = ${fmt(x.v)}`).join(', ') + '.');
   return E;
 }
-function validateGuess(s) {
-  const E = [];
-  if (s.length !== LEN) E.push(`Wrong length: ${s.length} box${s.length === 1 ? '' : 'es'} filled, exactly 9 required.`);
-  if ([...s].some(c => !ALLOWED.includes(c))) E.push('Unsupported characters. Only 0-9 and + - * / ^ = are allowed.');
+function validateGuess(s, S = DEFAULTS) {
+  const E = [], ok0 = allowedFor(S);
+  if (s.length !== S.len) E.push(`Wrong length: ${s.length} box${s.length === 1 ? '' : 'es'} filled, exactly ${S.len} required.`);
+  if ([...s].some(c => !ok0.includes(c))) E.push(`Unsupported characters. Only 0-9 and ${symbolsFor(S)} are allowed.`);
   return E;
 }
 /* Standard Wordle feedback with frequency-aware duplicate handling. */
-function feedback(g, t) {
-  const f = Array(LEN).fill('no'), left = {};
-  for (let i = 0; i < LEN; i++) if (g[i] === t[i]) f[i] = 'ok'; else left[t[i]] = (left[t[i]] || 0) + 1;
-  for (let i = 0; i < LEN; i++) if (f[i] === 'no' && g[i] && left[g[i]] > 0) { f[i] = 'mid'; left[g[i]]--; }
+function feedback(g, t, len = t.length) {
+  const f = Array(len).fill('no'), left = {};
+  for (let i = 0; i < len; i++) if (g[i] === t[i]) f[i] = 'ok'; else left[t[i]] = (left[t[i]] || 0) + 1;
+  for (let i = 0; i < len; i++) if (f[i] === 'no' && g[i] && left[g[i]] > 0) { f[i] = 'mid'; left[g[i]]--; }
   return f;
 }
 //#ENGINE-END
@@ -161,16 +238,20 @@ function feedback(g, t) {
 /* =========================================================
    GAME STATE
    T[p] = equation written BY player p (solved by the opponent).
+   G.S = the settings in force for this game (from the server when online).
    ========================================================= */
 const P = ['Player 1', 'Player 2'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const newGame = () => ({ phase: 'start', setup: 0, buf: '', T: ['', ''], round: 1, hist: [[], []], rows: [6, 6], cur: ['', ''], locked: [false, false], solved: [false, false], seat: 0, deadline: null, iv: null, cover: null, modal: false });
+const newGame = () => ({ phase: 'start', setup: 0, buf: '', T: ['', ''], round: 1, hist: [[], []], rows: [6, 6], cur: ['', ''], locked: [false, false], solved: [false, false], seat: 0, deadline: null, cdEnd: null, iv: null, cover: null, modal: false, tset: null, S: { ...DEFAULTS } });
 let G = newGame();
+let CFG = { ...DEFAULTS }; // what the host is choosing on the settings screen
 const app = $('app');
 
-const rem = () => G.deadline ? Math.max(0, G.deadline - Date.now()) : ROUND_SECONDS * 1000;
+const rem = () => G.deadline ? Math.max(0, G.deadline - Date.now()) : G.S.secs * 1000;
 const fmtTime = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const durLabel = s => s < 60 ? s + ' seconds' : s % 60 === 0 ? (s / 60) + (s === 60 ? ' minute' : ' minutes') : fmtTime(s * 1000) + ' minutes';
+const recap = S => `${S.len} boxes · ${durLabel(S.secs)} per round · ${S.multiEq ? 'several = allowed' : 'one = only'} · ${S.allowPow ? 'exponents on' : 'no exponents'}`;
 
 function keyState(p) {
   const rank = { no: 1, mid: 2, ok: 3 }, st = {};
@@ -180,26 +261,37 @@ function keyState(p) {
 
 /* =========================================================
    RENDERING
+   render() rebuilds the screen and is only used when the SCREEN changes.
+   Typing uses paintInput(), which touches only the tiles of the row being typed in.
    ========================================================= */
 function kbHTML(p) {
   const st = p === null ? {} : keyState(p), k = c => `<button class="key ${st[c] || ''}" data-k="${c}">${c}</button>`;
-  return `<div class="kb"><div>${[...'1234567890'].map(c => k(c)).join('')}</div><div>${[...'+-*/^='].map(c => k(c)).join('')}</div>` +
-    `<div><button class="key wide" data-k="Backspace">Backspace</button><button class="key wide go" data-act="lock">Enter</button></div></div>`;
+  return `<div class="kb"><div>${[...'1234567890'].map(c => k(c)).join('')}</div><div>${[...allowedFor(G.S).replace(/\d/g, '')].map(c => k(c)).join('')}</div>` +
+    `<div><button class="key wide" data-k="Backspace" aria-label="Backspace">&#9003; Backspace</button></div></div>`;
 }
 function startHTML() {
   return `<div class="card pane" style="--pc:var(--ink)"><h2>Crack each other's equations</h2>
-  <p class="sub">Write a secret 9-box equation for your opponent. Guess theirs with Wordle colors. Both players guess at the same time, and the first to crack it wins.</p>
+  <p class="sub">Write a secret equation for your opponent. Guess theirs with Wordle colors. Both players guess at the same time, and the first to crack it wins.</p>
   <button class="btn" data-act="start">Start game</button><button class="btn alt" data-act="online">Play online</button><p class="sub">New here? Tap the ? in the top-left corner.</p></div>`;
 }
 function setupHTML() {
-  const p = G.setup, q = 1 - p, s = G.buf; let t = '';
-  for (let c = 0; c < LEN; c++) t += `<div class="tile ${s[c] ? 'typed' : c === s.length ? 'caret' : ''}">${s[c] || ''}</div>`;
+  const p = G.setup, q = 1 - p, S = G.S; let t = '';
+  for (let c = 0; c < S.len; c++) t += `<div class="tile ${G.buf[c] ? 'typed' : c === G.buf.length ? 'caret' : ''}">${G.buf[c] || ''}</div>`;
   return `<div class="card pane p${p}"><h2>${P[p]}, write the equation for ${P[q]}</h2>
-  <p class="sub">${OL ? '' : P[q] + ', look away. '}Exactly 9 boxes, at least one =, every side equal. No negatives, parentheses, 0^x, 1^x, x^0 or chained ^.</p>
-  <div class="row">${t}</div>${waitingSetup() ? `<p class="sub"><b>Equation locked.</b> Waiting for ${P[q]} to lock theirs…</p>` : '<button class="btn" data-act="lock">Lock in equation</button>'}</div>${kbHTML(null)}`;
+  <p class="sub">${OL ? '' : P[q] + ', look away. '}Exactly ${S.len} boxes, ${S.multiEq ? 'at least one =, every side equal' : 'exactly one ='}. No negatives, parentheses or leading zeros${S.allowPow ? ', 0^x, 1^x, x^0 or chained ^' : ''}.</p>
+  <div class="row" id="eqrow">${t}</div>${waitingSetup() ? `<p class="sub"><b>Equation locked.</b> Waiting for ${P[q]} to lock theirs…</p>` : '<button class="btn lock" data-act="lock">Lock in equation</button>'}
+  ${OL ? `<p class="sub recap">${esc(recap(S))}</p>` : ''}</div>${kbHTML(null)}`;
+}
+/* The look of one tile in the row currently being typed in (shared by render and paintInput). */
+function curCell(p, c) {
+  const s = G.cur[p];
+  if (G.locked[p]) return ['sealed', '•'];
+  if (s[c] !== undefined) return G.seat === p ? ['typed', s[c]] : ['typed hid', '•'];
+  if (G.seat === p && c === s.length) return ['caret', ''];
+  return ['', ''];
 }
 function boardHTML(p) {
-  const B = G.hist[p], n = G.rows[p], cur = B.length, playing = G.phase === 'play'; let rows = '';
+  const B = G.hist[p], n = G.rows[p], cur = B.length, playing = G.phase === 'play', LEN = G.S.len; let rows = '';
   for (let r = 0; r < n; r++) {
     let tiles = '';
     for (let c = 0; c < LEN; c++) {
@@ -207,12 +299,7 @@ function boardHTML(p) {
       if (r < B.length) {
         const g = B[r].g[c];
         if (g === undefined) cls = 'void'; else { cls = B[r].fb[c] + (B[r].fresh ? ' flip' : ''); ch = g; }
-      } else if (r === cur && playing) {
-        const s = G.cur[p];
-        if (G.locked[p]) { cls = 'sealed'; ch = '•'; }
-        else if (s[c] !== undefined) { if (G.seat === p) { cls = 'typed'; ch = s[c]; } else { cls = 'typed hid'; ch = '•'; } }
-        else if (G.seat === p && c === s.length) cls = 'caret';
-      }
+      } else if (r === cur && playing) [cls, ch] = curCell(p, c);
       tiles += `<div class="tile ${cls}" style="--i:${c}">${esc(ch)}</div>`;
     }
     rows += `<div class="row${r === cur ? ' now' : ''}">${tiles}</div>`;
@@ -220,21 +307,46 @@ function boardHTML(p) {
   const status = playing ? (G.locked[p] ? 'locked in' : OL ? 'guessing' : G.seat === p ? 'in the seat' : 'waiting') : `${B.length} guess${B.length === 1 ? '' : 'es'}`;
   return `<section class="card board p${p}"><h2>${P[p]}${OL && OL.you === p ? ' (you)' : ''} <small>${status}</small></h2><div class="rows">${rows}</div></section>`;
 }
+/* Typing: update only the tiles of the live row. No re-render, no layout reads. */
+function setTile(el, cls, ch) {
+  const k = 'tile ' + cls;
+  if (el.className !== k) el.className = k;
+  if (el.textContent !== ch) el.textContent = ch;
+}
+function paintInput() {
+  const LEN = G.S.len;
+  if (G.phase === 'setup') {
+    const row = $('eqrow'); if (!row) return;
+    for (let c = 0; c < LEN; c++) setTile(row.children[c], G.buf[c] ? 'typed' : c === G.buf.length ? 'caret' : '', G.buf[c] || '');
+  } else if (G.phase === 'play') {
+    const row = app.querySelector(`.board.p${G.seat} .row.now`); if (!row) return;
+    for (let c = 0; c < LEN; c++) { const [cls, ch] = curCell(G.seat, c); setTile(row.children[c], cls, ch); }
+  }
+}
 function eqHTML(p) {
   return `<div class="eq"><div>${P[p]}'s equation, solved by ${P[1 - p]}</div><div class="row">${[...G.T[p]].map(c => `<div class="tile ok">${esc(c)}</div>`).join('')}</div></div>`;
+}
+function cdHTML(any) {
+  if (!G.cdEnd) return '<p class="cd">Waiting for your opponent to reconnect…</p>'; // online only: countdown is paused
+  const total = COUNTDOWN_SECONDS * 1000, left = Math.max(0, G.cdEnd - Date.now());
+  return `<p class="cd">${any ? 'Final result' : 'Next round'} in <b id="cd">${Math.max(1, Math.ceil(left / 1000))}</b></p>` +
+    `<div class="cdbar"><i style="animation-duration:${total}ms;animation-delay:-${Math.max(0, total - left)}ms"></i></div>`;
+}
+function onlineBottom() {
+  const you = OL.you;
+  return `<div class="seatbar">${G.locked[you] ? '<span class="sub">Guess locked. Waiting for your opponent…</span>' : '<button class="btn lock" data-act="lock">Lock in guess</button>'}</div>${kbHTML(you)}`;
 }
 function gameHTML() {
   const ph = G.phase; let top = '', bottom = '';
   if (ph === 'play') {
     top = `<div class="card bar"><div><b>Round ${G.round}</b><div class="sub" style="margin:0">Guesses stay hidden until both are locked</div></div><div class="time" id="time">${fmtTime(rem())}</div></div>`;
     bottom = OL ? onlineBottom() : `<div class="seatbar">Seat: ${[0, 1].map(p => `<button class="seat p${p}${G.seat === p ? ' on' : ''}" data-act="seat" data-p="${p}">${P[p]}</button>`).join('')}
-      <button class="btn" data-act="lock">Lock in guess</button></div>${kbHTML(G.seat)}`;
+      <button class="btn lock" data-act="lock">Lock in guess</button></div>${kbHTML(G.seat)}`;
   } else if (ph === 'reveal') {
     const sum = [0, 1].map(p => { const l = G.hist[p].at(-1), g = l.fb.filter(x => x === 'ok').length, y = l.fb.filter(x => x === 'mid').length;
       return `<span class="sum p${p}"><b>${P[p]}</b> ${G.solved[p] ? 'solved it!' : `${g} green, ${y} yellow`}</span>`; }).join('');
     const any = G.solved[0] || G.solved[1];
-    top = `<div class="card banner"><h2>Round ${G.round} results</h2><div>${sum}</div>
-      ${rdyBtn(any ? 'finish' : 'next', any ? 'See final result' : 'Next round')}</div>`;
+    top = `<div class="card banner"><h2>Round ${G.round} results</h2><div>${sum}</div>${cdHTML(any)}</div>`;
   } else if (ph === 'end') {
     const [a, b] = G.solved, tie = a && b, w = a ? 0 : 1;
     top = `<div class="card banner ${tie ? '' : 'p' + w}" style="${tie ? '' : 'border-top:8px solid var(--pc)'}"><div class="big" style="${tie ? '' : 'color:var(--pc)'}">${tie ? "It's a tie!" : P[w] + ' wins!'}</div>
@@ -249,11 +361,25 @@ function coverHTML() {
 }
 function render() {
   const ph = G.phase;
+  document.documentElement.style.setProperty('--n', G.S.len);
   const note = !OL ? '' : (!OL.connected && OL.token) ? 'Reconnecting…' : (OL.snap && OL.snap.phase !== 'lobby' && !OL.snap.opp) ? 'Your opponent disconnected. Waiting for them to rejoin…' : '';
   app.innerHTML = (note ? `<div class="card banner">${note}</div>` : '') +
-    (ph === 'start' ? startHTML() : ph === 'menu' ? menuHTML() : ph === 'lobby' ? lobbyHTML() : ph === 'setup' ? setupHTML() : gameHTML()) + (G.cover ? coverHTML() : '');
+    (ph === 'start' ? startHTML() : ph === 'menu' ? menuHTML() : ph === 'config' ? configHTML() : ph === 'lobby' ? lobbyHTML() : ph === 'setup' ? setupHTML() : gameHTML()) + (G.cover ? coverHTML() : '');
   document.querySelectorAll('.rows').forEach(el => { const r = el.querySelector('.now'); if (r) el.scrollTop = Math.max(0, r.offsetTop - el.clientHeight / 2); });
 }
+
+/* =========================================================
+   THEME (light / dark). Purely visual: never touches game state or the network.
+   ========================================================= */
+function setTheme(t, save) {
+  document.documentElement.setAttribute('data-theme', t);
+  $('theme').setAttribute('aria-checked', t === 'dark' ? 'true' : 'false');
+  $('theme').setAttribute('aria-label', t === 'dark' ? 'Dark mode (on)' : 'Dark mode (off)');
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0F1626' : '#EEF2EC';
+  if (save) try { localStorage.setItem('equate-theme', t); } catch (e) {}
+}
+$('theme').addEventListener('click', () => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true));
+setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
 
 /* =========================================================
    MODALS
@@ -267,23 +393,23 @@ function showModal(title, body, btn = 'OK') {
 function closeModal() { const m = $('modal'); if (m) m.remove(); G.modal = false; }
 const errModal = (title, list) => showModal(title, `<p>Fix these ${list.length === 1 ? 'problem' : 'problems'} and try again:</p><ul>${list.map(e => `<li>${esc(e)}</li>`).join('')}</ul>`, 'Got it');
 function helpModal() {
-  const chip = c => `<span class="chip" style="background:var(--${c})"></span>`;
+  const S = G.S, chip = c => `<span class="chip" style="background:var(--${c})"></span>`;
   showModal('How to play', `
-  <h3>Goal</h3><p>Each player secretly writes a 9-box equation for the other to crack. Crack your opponent's equation first.</p>
+  <h3>Goal</h3><p>Each player secretly writes an equation for the other to crack. Crack your opponent's equation first.</p>
   <h3>Writing your equation</h3><ul>
-  <li>Exactly 9 boxes. Each digit and symbol takes one box, so <b>10</b> takes two.</li>
-  <li>Use 0-9 and <b>+ - * / ^ =</b>. Use <b>*</b> to multiply and <b>/</b> to divide.</li>
-  <li>At least one <b>=</b>. With several, every side must have the same value, like <b>2+2=4=8/2</b>.</li>
+  <li>Exactly ${S.len} boxes (${S.len === DEFAULTS.len ? 'the default' : 'set by the host'}). Each digit and symbol takes one box, so <b>10</b> takes two.</li>
+  <li>Use 0-9 and <b>${symbolsFor(S)}</b>. Use <b>*</b> to multiply and <b>/</b> to divide.</li>
+  <li>${S.multiEq ? 'At least one <b>=</b>. With several, every side must have the same value, like <b>2+2=4=8/2</b>.' : 'Exactly one <b>=</b>, with the same value on both sides.'}</li>
   <li>No parentheses, negative numbers or leading zeros (<b>007</b> is out, <b>0</b> and <b>10</b> are fine). Standard PEMDAS applies.</li>
   <li>Division by zero is not allowed. Fractions like <b>3/2=6/4</b> are fine, but every side's final value must be at least 0.</li>
-  <li>Exponents: <b>x^1</b> is allowed. <b>0^x</b>, <b>1^x</b>, <b>x^0</b> and chained exponents (<b>2^3^2</b>) are not.</li></ul>
+  ${S.allowPow ? '<li>Exponents: <b>x^1</b> is allowed. <b>0^x</b>, <b>1^x</b>, <b>x^0</b> and chained exponents (<b>2^3^2</b>) are not.</li>' : '<li>Exponents (<b>^</b>) are turned off in this game.</li>'}</ul>
   <p>If your equation breaks a rule, a popup lists every problem.</p>
-  <h3>Guessing</h3><ul><li>A guess is exactly 9 boxes of 0-9 and + - * / ^ =. It does <b>not</b> have to be valid math or contain an =.</li>
-  <li>Type on your keyboard or tap the on-screen keys. Enter locks a guess; Backspace deletes.</li>
-  <li>Both players guess every round at the same time on the same device. Use the seat buttons to hand over; your typing is hidden while the other player is in the seat.</li></ul>
+  <h3>Guessing</h3><ul><li>A guess is exactly ${S.len} boxes of 0-9 and ${symbolsFor(S)}. It does <b>not</b> have to be valid math or contain an =.</li>
+  <li>Type on your keyboard or tap the on-screen keys. Tap <b>Lock in</b> (or press Enter on a keyboard) to lock a guess; Backspace deletes.</li>
+  <li>Both players guess every round at the same time. On one device, use the seat buttons to hand over; your typing is hidden while the other player is in the seat.</li></ul>
   <h3>Colors</h3><ul><li>${chip('ok')}Green: right symbol, right spot.</li><li>${chip('mid')}Yellow: the symbol is in the equation, but elsewhere.</li><li>${chip('no')}Gray: the symbol is not in the equation (or you used more copies than it has).</li></ul>
-  <h3>Timer and rounds</h3><ul><li>Each round lasts 1 minute. When time runs out, whatever is typed is locked in; blank boxes are left empty and still use up a turn.</li>
-  <li>After both guesses are locked, both results are revealed together. Press the button to start the next round.</li>
+  <h3>Timer and rounds</h3><ul><li>Each round lasts ${durLabel(S.secs)}. When time runs out, whatever is typed is locked in; blank boxes are left empty and still use up a turn.</li>
+  <li>After both guesses are locked, both results are revealed together, then a ${COUNTDOWN_SECONDS}-second countdown starts the next round automatically.</li>
   <li>There is no guess limit: rows keep appearing as you need them.</li></ul>
   <h3>Winning</h3><ul><li>If only one player cracks the opponent's equation in a round, that player wins.</li>
   <li>If both crack theirs in the same round, it's a tie. If neither does, play another round.</li></ul>`, 'Close');
@@ -294,23 +420,35 @@ function helpModal() {
    ========================================================= */
 function setCover(title, text, btn, fn) { G.cover = { title, text, btn, fn }; }
 function startRound() {
-  G.phase = 'play'; G.cur = ['', '']; G.locked = [false, false]; G.solved = [false, false]; G.seat = 0; G.deadline = null;
-  setCover(`Round ${G.round}`, 'Player 1 takes the seat first. Switch seats any time; guesses stay hidden until both are locked. The 1:00 clock starts when you tap.', 'Start the clock',
-    () => { G.deadline = Date.now() + ROUND_SECONDS * 1000; clearInterval(G.iv); G.iv = setInterval(tick, 200); });
+  G.phase = 'play'; G.cur = ['', '']; G.locked = [false, false]; G.solved = [false, false]; G.seat = 0; G.deadline = null; G.cdEnd = null;
+  setCover(`Round ${G.round}`, `Player 1 takes the seat first. Switch seats any time; guesses stay hidden until both are locked. The ${fmtTime(G.S.secs * 1000)} clock starts when you tap.`, 'Start the clock',
+    () => { G.deadline = Date.now() + G.S.secs * 1000; clearInterval(G.iv); G.iv = setInterval(tick, 200); });
 }
 function tick() {
-  const r = rem(), el = $('time');
-  if (el) { el.textContent = fmtTime(r); el.classList.toggle('warn', r <= 15000); }
-  if (r <= 0 && G.phase === 'play' && !OL) { closeModal(); G.cover = null; G.locked = [true, true]; reveal(); }
+  if (G.phase === 'play') {
+    const r = rem(), el = $('time');
+    if (el) { const t = fmtTime(r); if (el.textContent !== t) el.textContent = t; el.classList.toggle('warn', r <= 15000); }
+    if (r <= 0 && !OL) { closeModal(); G.cover = null; G.locked = [true, true]; reveal(); }
+  } else if (G.phase === 'reveal' && G.cdEnd) {
+    const left = G.cdEnd - Date.now(), el = $('cd');
+    if (el) { const t = String(Math.max(1, Math.ceil(left / 1000))); if (el.textContent !== t) el.textContent = t; }
+    if (left <= 0 && !OL) localAdvance(); // online: the server decides, so both players move together
+  }
+}
+function localAdvance() { // same-device game: countdown finished
+  clearInterval(G.iv); G.cdEnd = null;
+  if (G.solved[0] || G.solved[1]) G.phase = 'end'; else { G.round++; startRound(); }
+  render();
 }
 function reveal() {
   clearInterval(G.iv); G.deadline = null; G.phase = 'reveal';
   for (const p of [0, 1]) {
     const g = G.cur[p], t = G.T[1 - p]; // each player guesses the opponent's equation
-    G.hist[p].push({ g, fb: feedback(g, t), fresh: true });
+    G.hist[p].push({ g, fb: feedback(g, t, G.S.len), fresh: true });
     G.solved[p] = g === t;
     while (G.hist[p].length >= G.rows[p] - 2) G.rows[p]++; // always keep rows ahead; never alter old ones
   }
+  G.cdEnd = Date.now() + COUNTDOWN_SECONDS * 1000; G.iv = setInterval(tick, 200);
   render();
   G.hist.forEach(h => h.forEach(r => r.fresh = false));
 }
@@ -318,17 +456,17 @@ function submit() {
   if (G.modal || G.cover) return;
   if (OL) { // online: validate locally for instant feedback; the server re-validates everything
     if (G.phase === 'setup' && !waitingSetup()) {
-      const errs = validateTarget(G.buf);
+      const errs = validateTarget(G.buf, G.S);
       return errs.length ? errModal('Equation not accepted', errs) : wsSend({ t: 'target', eq: G.buf });
     }
     if (G.phase === 'play' && !G.locked[OL.you]) {
-      const errs = validateGuess(G.cur[OL.you]);
-      return errs.length ? errModal('Guess not accepted', errs) : wsSend({ t: 'lock', g: G.cur[OL.you] });
+      const errs = validateGuess(G.cur[OL.you], G.S);
+      return errs.length ? errModal('Guess not accepted', errs) : (flushDraft(), wsSend({ t: 'lock', g: G.cur[OL.you] }));
     }
     return;
   }
   if (G.phase === 'setup') {
-    const errs = validateTarget(G.buf);
+    const errs = validateTarget(G.buf, G.S);
     if (errs.length) return errModal('Equation not accepted', errs);
     G.T[G.setup] = G.buf; G.buf = '';
     if (G.setup === 0) { G.setup = 1; setCover('Equation locked', "Hand the device to Player 2 to write Player 1's equation. Player 1, look away.", "I'm Player 2", null); }
@@ -336,7 +474,7 @@ function submit() {
     return render();
   }
   if (G.phase !== 'play' || G.locked[G.seat]) return;
-  const errs = validateGuess(G.cur[G.seat]);
+  const errs = validateGuess(G.cur[G.seat], G.S);
   if (errs.length) return errModal('Guess not accepted', errs);
   G.locked[G.seat] = true;
   if (G.locked[0] && G.locked[1]) return reveal();
@@ -344,6 +482,19 @@ function submit() {
   setCover('Guess locked', `Pass the device to ${P[q]}. ${P[G.seat]}, look away. The clock keeps running.`, `I'm ${P[q]}`, () => { G.seat = q; });
   render();
 }
+
+/* Draft messages tell the server what is typed, so it can lock it in if the timer runs out.
+   They are throttled (at most one per 100 ms) so typing never floods the connection. */
+let dTimer = null, dDirty = false;
+function sendDraft() { if (OL && G.phase === 'play' && !G.locked[OL.you]) wsSend({ t: 'draft', g: G.cur[OL.you] }); }
+function queueDraft() {
+  if (!OL) return;
+  if (dTimer) { dDirty = true; return; }
+  sendDraft();
+  dTimer = setTimeout(() => { dTimer = null; if (dDirty) { dDirty = false; queueDraft(); } }, 100);
+}
+function flushDraft() { clearTimeout(dTimer); dTimer = null; dDirty = false; }
+
 function press(k) {
   if (G.modal || G.cover) return;
   const setup = G.phase === 'setup';
@@ -351,18 +502,35 @@ function press(k) {
   if (waitingSetup()) return;
   let s = setup ? G.buf : G.cur[G.seat];
   if (k === 'Backspace') s = s.slice(0, -1);
-  else if (s.length < LEN) s += k;
-  if (setup) G.buf = s; else { G.cur[G.seat] = s; if (OL) wsSend({ t: 'draft', g: s }); }
-  render();
+  else if (s.length < G.S.len && allowedFor(G.S).includes(k)) s += k;
+  else return;
+  if (setup) G.buf = s; else { G.cur[G.seat] = s; if (OL) queueDraft(); }
+  paintInput();
 }
 const inputContext = () => !G.modal && !G.cover && !waitingSetup() && (G.phase === 'setup' || (G.phase === 'play' && !G.locked[G.seat]));
 
+/* On-screen keys react on pointerdown (the instant the finger lands) instead of waiting for the
+   finger to lift and the browser to synthesize a click. The click that follows a tap is ignored,
+   so one tap is always exactly one character. Keyboard activation (Tab + Space/Enter) still works. */
+let lastKeyPtr = -1e9;
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const b = e.target.closest('[data-k]'); if (!b || G.modal) return;
+  e.preventDefault(); // no focus change, no text selection, no ghost mouse events
+  lastKeyPtr = performance.now();
+  press(b.dataset.k);
+});
+document.addEventListener('change', e => { // settings screen: just remember the choice, no re-render
+  const el = e.target.closest('[data-cfg]'); if (!el) return;
+  CFG[el.dataset.cfg] = el.type === 'checkbox' ? el.checked : +el.value;
+  if (el.dataset.cfg === 'len') { const o = $('lenval'); if (o) o.textContent = CFG.len + ' boxes'; }
+});
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-k],[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'close') return closeModal();
   if (G.modal) return;
-  if (b.dataset.k) return press(b.dataset.k);
+  if (b.dataset.k) { if (performance.now() - lastKeyPtr < 800) return; return press(b.dataset.k); } // tap already handled on pointerdown
   if (a === 'help') return helpModal();
   if (a === 'lock') return submit();
   if (a === 'cover') { const c = G.cover; G.cover = null; if (c && c.fn) c.fn(); return render(); }
@@ -371,14 +539,14 @@ document.addEventListener('click', e => {
     if (location.protocol === 'file:') return showModal('Server needed', '<p>Online play runs through the Equate server. Start it, then open the address it prints (for example http://localhost:3000).</p>', 'Got it');
     G.phase = 'menu'; return render();
   }
-  if (a === 'create') return goOnline({ t: 'create' });
+  if (a === 'create') { G.phase = 'config'; return render(); }
+  if (a === 'menu') { G.phase = 'menu'; return render(); }
+  if (a === 'mk') return goOnline({ t: 'create', settings: { len: CFG.len, secs: CFG.secs, multiEq: CFG.multiEq, allowPow: CFG.allowPow } });
   if (a === 'join') {
     const c = ($('code').value || '').trim().toUpperCase();
     return c.length === 4 ? goOnline({ t: 'join', code: c }) : errModal('Enter a code', ['Room codes are 4 characters.']);
   }
   if (a === 'leave') return leaveOnline();
-  if (a === 'next') { if (OL) return wsSend({ t: 'next' }); G.round++; startRound(); return render(); }
-  if (a === 'finish') { if (OL) return wsSend({ t: 'next' }); G.phase = 'end'; return render(); }
   if (a === 'again') { if (OL) return wsSend({ t: 'next' }); clearInterval(G.iv); G = newGame(); return render(); }
   if (a === 'seat' && G.phase === 'play' && !G.cover) {
     const p = +b.dataset.p; if (p === G.seat) return;
@@ -389,20 +557,22 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key;
+  if (e.target && /^(SELECT|INPUT)$/.test(e.target.tagName) && G.phase !== 'setup' && G.phase !== 'play') return; // let menus work normally
   if (G.modal) { if (k === 'Enter' || k === 'Escape') { e.preventDefault(); closeModal(); } return; }
   if (G.cover) { if (k === 'Enter') { e.preventDefault(); const c = G.cover; G.cover = null; if (c.fn) c.fn(); render(); } return; }
   if (!inputContext()) return;
   if (k === 'Enter') { e.preventDefault(); submit(); }
   else if (k === 'Backspace') { e.preventDefault(); press('Backspace'); }
-  else if (k.length === 1 && ALLOWED.includes(k)) { e.preventDefault(); press(k); }
+  else if (k.length === 1 && allowedFor(G.S).includes(k)) { e.preventDefault(); press(k); }
   else if (k.length === 1 && /\S/.test(k)) {
     e.preventDefault();
-    showModal('Unsupported character', `<p><b>${esc(k)}</b> isn't allowed. Only the digits 0-9 and the symbols <b>+ - * / ^ =</b> can be used (use <b>*</b> to multiply and <b>/</b> to divide).</p>`, 'Got it');
+    showModal('Unsupported character', `<p><b>${esc(k)}</b> isn't allowed. Only the digits 0-9 and the symbols <b>${symbolsFor(G.S)}</b> can be used (use <b>*</b> to multiply and <b>/</b> to divide).</p>`, 'Got it');
   }
 });
 /* =========================================================
    ONLINE: WebSocket client. The server is authoritative (it holds both
-   secret equations, validates, computes feedback and runs the timer).
+   secret equations, the settings, validates, computes feedback and runs
+   both the round timer and the between-rounds countdown).
    This client only sends input and renders the snapshots it receives.
    ========================================================= */
 let OL = null; // {ws, code, token, you, connected, snap, first}
@@ -410,19 +580,29 @@ const waitingSetup = () => !!(OL && G.phase === 'setup' && G.tset && G.tset[OL.y
 const wsSend = o => { if (OL && OL.ws && OL.ws.readyState === 1) OL.ws.send(JSON.stringify(o)); };
 const rdyBtn = (act, label) => OL && OL.snap && OL.snap.ready[OL.you]
   ? '<button class="btn" disabled>Waiting for opponent…</button>' : `<button class="btn" data-act="${act}">${label}</button>`;
-function onlineBottom() {
-  const you = OL.you;
-  return `<div class="seatbar">${G.locked[you] ? '<span class="sub">Guess locked. Waiting for your opponent…</span>' : '<button class="btn" data-act="lock">Lock in guess</button>'}</div>${kbHTML(you)}`;
-}
 function menuHTML() {
   return `<div class="card pane" style="--pc:var(--ink)"><h2>Play online</h2><p class="sub">Create a game and send the code to your opponent, or enter the code you were given.</p>
   <button class="btn" data-act="create">Create game</button>
-  <div style="margin-top:14px"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" style="font:700 22px ui-monospace,Menlo,monospace;width:6em;text-align:center;text-transform:uppercase;padding:8px;border:2px solid var(--ink);border-radius:8px"><button class="btn alt" data-act="join">Join</button></div>
+  <div style="margin-top:14px"><input id="code" class="codein" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters"><button class="btn alt" data-act="join">Join</button></div>
   <button class="btn alt" data-act="again">Back</button></div>`;
 }
+function configHTML() {
+  const secs = [30, 45, 60, 90, 120, 180, 300].map(v => `<option value="${v}"${CFG.secs === v ? ' selected' : ''}>${durLabel(v)}${v === DEFAULTS.secs ? ' (default)' : ''}</option>`).join('');
+  let lens = ''; for (let v = LIMITS.lenMin; v <= LIMITS.lenMax; v++) lens += `<option value="${v}"${CFG.len === v ? ' selected' : ''}>${v}${v === DEFAULTS.len ? ' (default)' : ''}</option>`;
+  return `<div class="card pane" style="--pc:var(--ink)"><h2>Game settings</h2>
+  <p class="sub">You are the host. These settings apply to both players and cannot be changed after the room is created.</p>
+  <div class="form">
+    <label>Round timer <select data-cfg="secs">${secs}</select></label>
+    <label>Equation length <select data-cfg="len">${lens}</select></label>
+    <div class="sub recap" style="margin:-8px 0 0;text-align:right">Currently <span id="lenval">${CFG.len} boxes</span></div>
+    <label class="chk"><input type="checkbox" data-cfg="multiEq"${CFG.multiEq ? ' checked' : ''}> Allow several = signs (like 2+2=4=8/2)</label>
+    <label class="chk"><input type="checkbox" data-cfg="allowPow"${CFG.allowPow ? ' checked' : ''}> Allow exponents (^)</label>
+  </div>
+  <button class="btn" data-act="mk">Create room</button><button class="btn alt" data-act="menu">Back</button></div>`;
+}
 function lobbyHTML() {
-  const c = OL && OL.code;
-  return `<div class="card pane" style="--pc:var(--ink)"><h2>${!c ? 'Connecting…' : OL.you === null ? 'Reconnecting…' : 'Waiting for your opponent'}</h2>${c && OL.you !== null ? `<p class="sub">Share this code, or send the link:</p><div class="big" style="letter-spacing:6px">${c}</div><p class="sub">${esc(location.origin + '/?room=' + c)}</p>` : ''}<button class="btn alt" data-act="leave">Cancel</button></div>`;
+  const c = OL && OL.code, S = OL && OL.snap && OL.snap.settings;
+  return `<div class="card pane" style="--pc:var(--ink)"><h2>${!c ? 'Connecting…' : OL.you === null ? 'Reconnecting…' : 'Waiting for your opponent'}</h2>${c && OL.you !== null ? `<p class="sub">Share this code, or send the link:</p><div class="big" style="letter-spacing:6px">${c}</div><p class="sub">${esc(location.origin + '/?room=' + c)}</p>${S ? `<p class="sub recap">${esc(recap(S))}</p>` : ''}` : ''}<button class="btn alt" data-act="leave">Cancel</button></div>`;
 }
 function goOnline(first) { OL = { ws: null, code: null, token: null, you: null, connected: false, snap: null, first }; G.phase = 'lobby'; connect(); render(); }
 function connect() {
@@ -450,20 +630,23 @@ function onMsg(m) {
 function applySnap(s) {
   OL.snap = s; OL.you = s.you;
   const prev = G.hist, pr = G.phase, prd = G.round;
+  G.S = s.settings || { ...DEFAULTS };
   G.phase = s.phase; G.round = s.round; G.seat = G.setup = s.you; G.locked = s.locked; G.solved = s.solved;
   G.tset = s.tset; G.cover = null; G.T = s.T || ['', ''];
   G.hist = s.hist.map((h, p) => h.map((r, i) => ({ g: r.g, fb: r.fb, fresh: pr === 'play' && i >= prev[p].length })));
   G.rows = G.hist.map(h => { let n = 6; while (h.length >= n - 2) n++; return n; });
   if (s.phase === 'setup' && pr !== 'setup') G.buf = '';
   if (s.phase === 'play' && (pr !== 'play' || prd !== s.round)) { G.cur = ['', '']; G.cur[s.you] = s.draft || ''; }
+  if (s.phase !== 'play') flushDraft();
   G.deadline = s.remMs == null ? null : Date.now() + s.remMs;
-  clearInterval(G.iv); if (s.phase === 'play') G.iv = setInterval(tick, 200);
+  G.cdEnd = s.phase === 'reveal' && s.cdMs != null ? Date.now() + s.cdMs : null;
+  clearInterval(G.iv); if (s.phase === 'play' || s.phase === 'reveal') G.iv = setInterval(tick, 200);
   render();
   G.hist.forEach(h => h.forEach(r => r.fresh = false));
 }
 function leaveOnline() {
   try { sessionStorage.removeItem('equate'); } catch (e) {}
-  clearInterval(G.iv);
+  clearInterval(G.iv); flushDraft();
   if (OL && OL.ws) { const w = OL.ws; OL = null; w.close(); } else OL = null;
   G = newGame(); render();
 }
